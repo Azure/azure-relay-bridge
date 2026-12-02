@@ -159,16 +159,25 @@
 	<Target Name="PackageRpm" DependsOnTargets="CreateRpm" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net8.0') AND ($(RuntimeIdentifier.StartsWith('linux')))">
 		<Copy SourceFiles="$(RpmPath)" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
-	<Target Name="PackageWindows" DependsOnTargets="Publish" Condition="'$(OS)' == 'Windows_NT' AND $(RuntimeIdentifier.StartsWith('win')) AND $(RuntimeIdentifier.EndsWith($(PlatformTarget)))">
+	<Target Name="ResolveWindowsInstallerMSBuild" Condition="'$(OS)' == 'Windows_NT'">
+		<PropertyGroup>
+			<_WixMSBuildPath Condition="'$(VS160COMNTOOLS)' != ''">$(VS160COMNTOOLS)..\..\MSBuild\Current\Bin\MSBuild.exe</_WixMSBuildPath>
+			<_VSWherePath>$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</_VSWherePath>
+		</PropertyGroup>
+		<Error Condition="'$(_WixMSBuildPath)' == '' AND !Exists('$(_VSWherePath)')" Text="Windows MSI packaging requires Visual Studio or Visual Studio Build Tools with MSBuild. Install the build tools or set VS160COMNTOOLS to the installation's Common7\Tools directory." />
+		<!-- WiX v3 requires full-framework, 32-bit MSBuild rather than dotnet msbuild. -->
+		<Exec Condition="'$(_WixMSBuildPath)' == ''" Command="&quot;$(_VSWherePath)&quot; -latest -products * -find MSBuild\Current\Bin\MSBuild.exe" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+			<Output TaskParameter="ConsoleOutput" PropertyName="_WixMSBuildPath" />
+		</Exec>
+		<Error Condition="'$(_WixMSBuildPath)' == '' OR !Exists('$(_WixMSBuildPath)')" Text="Could not find 32-bit MSBuild.exe for Windows MSI packaging. Install Visual Studio Build Tools with MSBuild or correct VS160COMNTOOLS." />
+	</Target>
+	<Target Name="PackageWindows" DependsOnTargets="ResolveWindowsInstallerMSBuild;Publish" Condition="'$(OS)' == 'Windows_NT' AND $(RuntimeIdentifier.StartsWith('win')) AND $(RuntimeIdentifier.EndsWith($(PlatformTarget)))">
 		<PropertyGroup>
 			<MsiDir>$(PublishDir)../msi</MsiDir>
 			<_OutputName>azbridge_installer.$(PackageVersion).$(RuntimeIdentifier)</_OutputName>
-			<VS160COMNTOOLS Condition="'$(VS160COMNTOOLS)'==''">C:\Program Files\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\</VS160COMNTOOLS>
 		</PropertyGroup>
 		<Exec WorkingDirectory="../azbridge-installer" Command="restore.cmd" />
-		<!-- MUST USE 32-bit for WiX -->
-		<Error Condition="'$(VS160COMNTOOLS)'==''" Text="VS160COMNTOOLS is not set. MSI installers MUST be built with msbuild.exe and not with dotnet msbuild" />
-		<Exec Command="&quot;$(VS160COMNTOOLS)..\..\MSBuild\Current\Bin\msbuild&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);BridgeProjectFile=$(MSBuildProjectFullPath);BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir);OutputPath=$(MSBuildProjectDirectory)\$(MsiDir);OutputName=$(_OutputName);AlreadyPublished=true" />
+		<Exec Command="&quot;$(_WixMSBuildPath)&quot; ../azbridge-installer/azbridge-installer.wixproj /t:Publish /p:TargetFramework=$(TargetFramework);RuntimeIdentifier=$(RuntimeIdentifier);BridgeProjectFile=$(MSBuildProjectFullPath);BridgePublishPath=$(MSBuildProjectDirectory)\$(PublishDir);OutputPath=$(MSBuildProjectDirectory)\$(MsiDir);OutputName=$(_OutputName);AlreadyPublished=true" />
 		<Copy SourceFiles="$(MSBuildProjectDirectory)\$(MsiDir)\$(_OutputName).msi" DestinationFolder="$(BuildDir)/$(TargetFramework)" />
 	</Target>
 	<Target Name="PackageOSX" DependsOnTargets="Publish" Condition="'$(OS)' == 'Unix' AND ('$(TargetFramework)' == 'net8.0') AND ($(RuntimeIdentifier.StartsWith('osx')))">
