@@ -246,9 +246,11 @@ list](https://docs.microsoft.com/en-us/dotnet/core/install/macos).
 The repo contains a complete build and verification structure for all platforms.
 
 The Windows version MUST be built on Windows because the installer can only be
-built on Windows. You will at least need the "Build Tools for Visual Studio
-2022", and ideally a local install of Visual Studio 2022 with desktop C#
-support.
+built on Windows. Install Visual Studio or Visual Studio Build Tools with
+MSBuild and desktop C# support. MSI packaging discovers the latest installed
+32-bit MSBuild using Visual Studio Installer's `vswhere.exe`; it does not depend
+on a specific Visual Studio version or edition. To select a particular
+installation, set `VS160COMNTOOLS` to its `Common7\Tools\` directory.
 
 All other versions are built with the .NET 8.0 SDK. The DEB and
 RPM packages are only created when building on a Unix (i.e. Linux or macOS) host.
